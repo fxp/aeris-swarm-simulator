@@ -1,0 +1,21 @@
+name: mixed_fidelity_a07
+seed: 20261212
+duration_s: 180.0
+time_step_s: 0.05
+control_period_s: 0.2
+red_count: 600
+blue_count: 600
+squads_per_team: 12
+red_airframe: matrice_350_rtk
+blue_airframe: mavic_3e
+high_fidelity_per_team: 0
+asset_position_m: [350.0, 0.0, 70.0]
+red_home_m: [-750.0, 0.0, 45.0]
+blue_home_m: [480.0, 0.0, 45.0]
+wind_mps: [2.0, 1.0, 0.0]
+communication:
+  reliability: 0.96
+  base_latency_s: 0.08
+nonkinetic_tag:
+  radius_m: 24.0
+  dwell_s: 1.0

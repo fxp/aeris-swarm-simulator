@@ -1,0 +1,43 @@
+matrice_350_rtk:
+  manufacturer: DJI
+  model: Matrice 350 RTK
+  source: https://enterprise.dji.com/mobile/matrice-350-rtk/specs
+  mass_kg: 6.47
+  max_takeoff_mass_kg: 9.2
+  wheelbase_m: 0.895
+  max_horizontal_speed_mps: 23.0
+  max_ascent_mps: 6.0
+  max_descent_mps: 5.0
+  max_wind_mps: 12.0
+  battery_wh: 526.4
+  manufacturer_endurance_min: 55.0
+  obstacle_sensor_range_m: 40.0
+  estimated:
+    max_acceleration_mps2: 5.0
+    drag_area_m2: 0.12
+    companion_compute_power_w: 18.0
+    companion_compute_mass_kg: 0.25
+    cooperative_sensor_range_m: 300.0
+    radio_range_m: 1200.0
+
+mavic_3e:
+  manufacturer: DJI
+  model: Mavic 3E
+  source: https://www.dji.com/global/mobile/mavic-3-enterprise/specs
+  mass_kg: 0.915
+  max_takeoff_mass_kg: 1.05
+  wheelbase_m: 0.3801
+  max_horizontal_speed_mps: 21.0
+  max_ascent_mps: 8.0
+  max_descent_mps: 6.0
+  max_wind_mps: 12.0
+  battery_wh: 77.0
+  manufacturer_endurance_min: 45.0
+  obstacle_sensor_range_m: 25.0
+  estimated:
+    max_acceleration_mps2: 4.0
+    drag_area_m2: 0.035
+    companion_compute_power_w: 8.0
+    companion_compute_mass_kg: 0.08
+    cooperative_sensor_range_m: 350.0
+    radio_range_m: 1000.0
