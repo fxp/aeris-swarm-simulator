@@ -9,8 +9,9 @@ import yaml
 
 from .communications import CommunicationNetwork
 from .controller import SwarmController
-from .dynamics import PointMassDynamics
+from .dynamics import RigidBodyDynamics
 from .models import DroneSpec, FlightMode, Squad, SwarmState, Task, TaskKind, Team
+from .physics_checks import PhysicsMonitor
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,8 @@ class Simulation:
             reliability=config.communication["reliability"],
             base_latency_s=config.communication["base_latency_s"],
             seed=config.seed + 1,
+            bitrate_bps=config.communication["bitrate_bps"],
+            packet_overhead_bytes=int(config.communication["packet_overhead_bytes"]),
         )
         self.controller = SwarmController(
             self.state,
@@ -71,7 +74,8 @@ class Simulation:
             config.wind_mps,
             config.seed + 2,
         )
-        self.dynamics = PointMassDynamics(self.specs)
+        self.dynamics = RigidBodyDynamics(self.specs)
+        self.physics = PhysicsMonitor(self.state, self.specs)
         self.last_commands = np.zeros((self.state.count, 3))
         self._previous_modes = self.state.modes.copy()
 
@@ -163,9 +167,13 @@ class Simulation:
         if self._control_accumulator + 1e-9 >= self.config.control_period_s:
             self.last_commands = self.controller.control_step()
             self._control_accumulator = 0.0
+            control_tick = True
+        else:
+            control_tick = False
         if adapter is not None:
             adapter.apply(self.state, self.last_commands)
         self.dynamics.step(self.state, self.last_commands, self.config.wind_mps, dt_s)
+        self.physics.observe(self.state, self.dynamics, dt_s, control_tick)
         self._record_mode_events()
         self._update_tags(dt_s)
         self._previous_modes[:] = self.state.modes
@@ -192,6 +200,11 @@ class Simulation:
             "messages_sent": self.controller.network.sent,
             "messages_delivered": self.controller.network.delivered,
             "messages_dropped": self.controller.network.dropped,
+            "bandwidth_dropped": self.controller.network.bandwidth_dropped,
+            "link_dropped": self.controller.network.link_dropped,
+            "range_dropped": self.controller.network.range_dropped,
+            "bytes_queued": self.controller.network.bytes_queued,
+            "physics": self.physics.summary(self.state),
             "external_agents": [
                 {
                     "agent_id": int(agent_id),

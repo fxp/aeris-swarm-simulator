@@ -21,11 +21,28 @@ class SafetyEnvelope:
 
 
 class OnboardAutonomy:
-    def __init__(self, agent_id: int, spec: DroneSpec, envelope: SafetyEnvelope) -> None:
+    def __init__(self, agent_id: int, spec: DroneSpec, envelope: SafetyEnvelope, seed: int = 0) -> None:
         self.agent_id = agent_id
         self.spec = spec
         self.envelope = envelope
         self.last_mode = FlightMode.LAUNCH
+        self.navigation_random = np.random.default_rng(seed)
+        self.navigation_position = None
+        self.last_navigation_s = 0.0
+
+    def _navigation_position(self, state: SwarmState) -> npt.NDArray[np.float64]:
+        true_position = state.positions[self.agent_id]
+        if self.navigation_position is None:
+            self.navigation_position = true_position.copy()
+            self.last_navigation_s = state.time_s
+            return self.navigation_position
+        dt_s = max(0.0, state.time_s - self.last_navigation_s)
+        if dt_s > 0.0:
+            measurement = true_position + self.navigation_random.normal(0.0, self.spec.navigation_position_sigma_m, 3)
+            alpha = 1.0 - np.exp(-dt_s / self.spec.navigation_filter_tau_s)
+            self.navigation_position += alpha * (measurement - self.navigation_position)
+            self.last_navigation_s = state.time_s
+        return self.navigation_position
 
     def _avoidance(
         self,
@@ -65,7 +82,8 @@ class OnboardAutonomy:
         return repulsion
 
     def _return_energy_wh(self, state: SwarmState, home: npt.NDArray[np.float64]) -> float:
-        distance = float(np.linalg.norm(state.positions[self.agent_id] - home))
+        position = self.navigation_position if self.navigation_position is not None else state.positions[self.agent_id]
+        distance = float(np.linalg.norm(position - home))
         cruise_speed = self.spec.max_horizontal_speed_mps * 0.65
         travel_time_h = distance / cruise_speed / 3600.0
         reserve = self.spec.battery_wh * 0.1
@@ -85,7 +103,7 @@ class OnboardAutonomy:
         mode = FlightMode(state.modes[agent_id])
         if mode == FlightMode.DISABLED:
             return AgentCommand(np.zeros(3), mode, None)
-        position = state.positions[agent_id]
+        position = self._navigation_position(state)
         return_required = (
             np.linalg.norm(wind_mps) > self.spec.max_wind_mps
             or state.battery_wh[agent_id] <= self._return_energy_wh(state, home)
@@ -115,7 +133,7 @@ class OnboardAutonomy:
         offset = target - position
         distance = float(np.linalg.norm(offset))
         if distance > 1e-6:
-            arrival_speed = np.sqrt(2.0 * self.spec.max_acceleration_mps2 * distance) * 0.7
+            arrival_speed = np.sqrt(2.0 * self.spec.operational_deceleration_mps2 * distance) * 0.7
             desired_velocity = offset / distance * arrival_speed
         else:
             desired_velocity = np.zeros(3)
@@ -127,13 +145,17 @@ class OnboardAutonomy:
         boundary = self.envelope.boundary_xy_m
         for axis in (0, 1):
             if position[axis] > boundary - margin:
-                desired_velocity[axis] -= self.spec.max_horizontal_speed_mps
+                desired_velocity[axis] = min(desired_velocity[axis], -self.spec.max_horizontal_speed_mps)
             elif position[axis] < -boundary + margin:
-                desired_velocity[axis] += self.spec.max_horizontal_speed_mps
+                desired_velocity[axis] = max(desired_velocity[axis], self.spec.max_horizontal_speed_mps)
         if position[2] < self.envelope.minimum_altitude_m:
-            desired_velocity[2] += self.spec.max_ascent_mps
+            desired_velocity[2] = max(desired_velocity[2], self.spec.max_ascent_mps)
         elif position[2] > self.envelope.maximum_altitude_m:
-            desired_velocity[2] -= self.spec.max_descent_mps
+            desired_velocity[2] = min(desired_velocity[2], -self.spec.max_descent_mps)
+        else:
+            braking_altitude = max(0.0, position[2] - self.envelope.minimum_altitude_m - 3.0)
+            safe_descent = np.sqrt(2.0 * self.spec.operational_deceleration_mps2 * braking_altitude) * 0.7
+            desired_velocity[2] = max(desired_velocity[2], -safe_descent)
 
         horizontal_speed = float(np.linalg.norm(desired_velocity[:2]))
         if horizontal_speed > self.spec.max_horizontal_speed_mps:

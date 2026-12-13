@@ -49,11 +49,22 @@ class DroneSpec:
     manufacturer_endurance_min: float
     obstacle_sensor_range_m: float
     max_acceleration_mps2: float
+    operational_acceleration_mps2: float
+    operational_deceleration_mps2: float
     drag_area_m2: float
     companion_compute_power_w: float
     companion_compute_mass_kg: float
     cooperative_sensor_range_m: float
     radio_range_m: float
+    max_thrust_to_weight: float
+    max_tilt_deg: float
+    rotor_radius_m: float
+    thrust_time_constant_s: float
+    attitude_time_constant_s: float
+    figure_of_merit: float
+    motor_efficiency: float
+    navigation_position_sigma_m: float
+    navigation_filter_tau_s: float
 
     @property
     def nominal_cruise_power_w(self) -> float:
@@ -105,6 +116,10 @@ class SwarmState:
     task_ids: npt.NDArray[np.int32]
     squad_ids: npt.NDArray[np.int16]
     external: npt.NDArray[np.bool_]
+    orientations: npt.NDArray[np.float64]
+    angular_velocities: npt.NDArray[np.float64]
+    thrust_n: npt.NDArray[np.float64]
+    accelerations: npt.NDArray[np.float64]
     time_s: float = 0.0
 
     @classmethod
@@ -119,6 +134,10 @@ class SwarmState:
             task_ids=np.full(count, -1, dtype=np.int32),
             squad_ids=np.full(count, -1, dtype=np.int16),
             external=np.zeros(count, dtype=np.bool_),
+            orientations=np.tile(np.asarray([1.0, 0.0, 0.0, 0.0]), (count, 1)),
+            angular_velocities=np.zeros((count, 3), dtype=np.float64),
+            thrust_n=np.zeros(count, dtype=np.float64),
+            accelerations=np.zeros((count, 3), dtype=np.float64),
         )
 
     @property

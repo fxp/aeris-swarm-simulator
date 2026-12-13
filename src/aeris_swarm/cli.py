@@ -19,6 +19,7 @@ def main() -> None:
     parser.add_argument("--export", type=Path)
     parser.add_argument("--trace", type=Path, help="Write a gzip-compressed formal replay trajectory")
     parser.add_argument("--trace-period", type=float, default=0.2, help="Replay sampling period in seconds")
+    parser.add_argument("--strict-physics", action="store_true", help="Fail on physical envelope, collision or energy balance violations")
     parser.add_argument("--ros2", action="store_true", help="Connect external agents to local MAVROS SITL namespaces")
     parser.add_argument("--prepare-sitl", action="store_true", help="Arm and take off local SITL agents")
     parser.add_argument("--high-fidelity", type=int, help="Override high-fidelity agents per team")
@@ -73,6 +74,8 @@ def main() -> None:
                 print(json.dumps(simulation.summary(), ensure_ascii=False), flush=True)
                 next_progress += 10.0
         elapsed = time.perf_counter() - started
+        if args.strict_physics:
+            simulation.physics.validate(simulation.state)
         result = {
             **simulation.summary(),
             "steps": steps,

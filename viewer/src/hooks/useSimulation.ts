@@ -13,6 +13,7 @@ interface RawFrame {
   kind: 'frame'
   positions: number[][]
   velocities: number[][]
+  orientations?: number[][]
   battery_percent: number[]
   modes: number[]
   stats: Record<string, unknown> & {
@@ -51,6 +52,7 @@ function mapStats(raw: RawFrame['stats'], frameCount: number): SimStats {
     messagesDelivered: raw.messages_delivered,
     messagesDropped: raw.messages_dropped,
     frameCount,
+    physics: raw.physics as SimStats['physics'],
   }
 }
 
@@ -163,6 +165,7 @@ export function useSimulation() {
             const frame: ReplayFrame = {
               positions: Float32Array.from(raw.positions.flat()),
               velocities: Float32Array.from(raw.velocities.flat()),
+              orientations: raw.orientations ? Float32Array.from(raw.orientations.flat()) : undefined,
               battery: Float32Array.from(raw.battery_percent),
               states: Uint8Array.from(raw.modes),
               teams,

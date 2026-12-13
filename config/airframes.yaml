@@ -14,11 +14,22 @@ matrice_350_rtk:
   obstacle_sensor_range_m: 40.0
   estimated:
     max_acceleration_mps2: 5.0
-    drag_area_m2: 0.12
+    operational_acceleration_mps2: 1.8
+    operational_deceleration_mps2: 1.5
+    drag_area_m2: 0.09
     companion_compute_power_w: 18.0
     companion_compute_mass_kg: 0.25
     cooperative_sensor_range_m: 300.0
     radio_range_m: 1200.0
+    max_thrust_to_weight: 2.0
+    max_tilt_deg: 30.0
+    rotor_radius_m: 0.267
+    thrust_time_constant_s: 0.12
+    attitude_time_constant_s: 0.14
+    figure_of_merit: 0.72
+    motor_efficiency: 0.90
+    navigation_position_sigma_m: 0.10
+    navigation_filter_tau_s: 0.20
 
 mavic_3e:
   manufacturer: DJI
@@ -36,8 +47,19 @@ mavic_3e:
   obstacle_sensor_range_m: 25.0
   estimated:
     max_acceleration_mps2: 4.0
-    drag_area_m2: 0.035
+    operational_acceleration_mps2: 1.8
+    operational_deceleration_mps2: 1.5
+    drag_area_m2: 0.016
     companion_compute_power_w: 8.0
     companion_compute_mass_kg: 0.08
     cooperative_sensor_range_m: 350.0
     radio_range_m: 1000.0
+    max_thrust_to_weight: 2.2
+    max_tilt_deg: 30.0
+    rotor_radius_m: 0.134
+    thrust_time_constant_s: 0.08
+    attitude_time_constant_s: 0.10
+    figure_of_merit: 0.68
+    motor_efficiency: 0.88
+    navigation_position_sigma_m: 0.80
+    navigation_filter_tau_s: 0.40

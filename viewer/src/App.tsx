@@ -301,11 +301,23 @@ export default function App() {
             <p className="model-intro">页面中的每架无人机位置、速度、电量、飞行模式和任务结果均来自正式仿真核心的记录。Three.js 只负责显示和时间轴播放，不参与物理或任务计算。</p>
             <div className="model-grid">
               <div><Crosshair size={18} /><h3>分布式群控与单机自治</h3><p>24 个编队通过带时延、距离与丢包约束的通信网络执行分布式拍卖；单机运行状态机、预测避障、卡尔曼跟踪、地理围栏和动态能量储备。</p></div>
-              <div><Activity size={18} /><h3>混合精度动力学</h3><p>双方各一架由 Gazebo 与真实 ArduPilot Copter SITL 执行刚体、旋翼和姿态控制；其余 1,198 架使用点质量、阻力、风场和能耗模型。</p></div>
-              <div><Radio size={18} /><h3>通信与感知</h3><p>动态认知保存在各编队的本地表中，通过直连和多跳 gossip 传播。页面显示的通信统计直接来自本次运行。</p></div>
+              <div><Activity size={18} /><h3>混合精度动力学</h3><p>双方各一架由 Gazebo 与真实 ArduPilot Copter SITL 执行刚体、旋翼和姿态控制；其余 1,198 架也使用六自由度姿态、惯量与力矩、推力滞后、阻力、风场和旋翼能耗模型。</p></div>
+              <div><Radio size={18} /><h3>通信与感知</h3><p>动态认知保存在各编队的本地表中，通过直连和多跳 gossip 传播。每编队网关具有有限带宽、序列化排队与拥塞丢包，每架无人机使用独立带噪导航估计。</p></div>
               <div><Shield size={18} /><h3>任务判定与机型边界</h3><p>红方统计区域任务完成架次，蓝方统计持续非动能标记。高保真机体使用官方 Iris 代理，DJI 精确惯量、电机与电池曲线尚未标定。</p></div>
             </div>
             <div className="model-formula provenance-line"><span>运行环境</span><code>{metadata?.runtime ?? '正在读取轨迹元数据'}</code></div>
+            {displayStats.physics && (
+              <div className="physics-validation">
+                <h3>本次记录累计物理验收</h3>
+                <div className="physics-validation-grid">
+                  <div><span>碰撞 / 地面接触</span><strong>{displayStats.physics.collision_count} / {displayStats.physics.ground_contacts}</strong></div>
+                  <div><span>最小旋翼间距余量</span><strong>{displayStats.physics.minimum_clearance_m === null ? '待采样' : `${displayStats.physics.minimum_clearance_m.toFixed(3)} m`}</strong></div>
+                  <div><span>最低活动高度</span><strong>{displayStats.physics.minimum_active_altitude_m.toFixed(3)} m</strong></div>
+                  <div><span>最大倾角</span><strong>{displayStats.physics.max_tilt_deg.toFixed(2)}°</strong></div>
+                  <div><span>电量守恒误差</span><strong>{displayStats.physics.energy_balance_error_wh.toExponential(2)} Wh</strong></div>
+                </div>
+              </div>
+            )}
             <button className="button primary modal-confirm" onClick={() => setShowModel(false)}>返回回放</button>
           </section>
         </div>

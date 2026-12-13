@@ -246,7 +246,17 @@ export default function SimulationView(props: SimulationViewProps) {
         const vx = frame.velocities[p]
         const vy = frame.velocities[p + 2]
         const vz = -frame.velocities[p + 1]
-        dummy.rotation.set(0, -Math.atan2(vz, vx), Math.max(-0.24, Math.min(0.24, vy * 0.018)))
+        const orientationIndex = i * 4
+        if (frame.orientations && frame.orientations.length >= orientationIndex + 4) {
+          dummy.quaternion.set(
+            frame.orientations[orientationIndex + 1],
+            frame.orientations[orientationIndex + 3],
+            -frame.orientations[orientationIndex + 2],
+            frame.orientations[orientationIndex],
+          )
+        } else {
+          dummy.rotation.set(0, -Math.atan2(vz, vx), Math.max(-0.24, Math.min(0.24, vy * 0.018)))
+        }
         const state = frame.states[i]
         const scale = state === 7 ? 0 : state === 6 ? 0.88 : 1
         dummy.scale.setScalar(scale)

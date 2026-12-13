@@ -817,6 +817,13 @@
 .inspector-state em { margin-left: auto; padding: 2px 4px; border: 1px solid currentColor; border-radius: 2px; font-family: "SFMono-Regular", monospace; font-size: 7px; font-style: normal; }
 .speed-controls button:disabled { opacity: 0.4; cursor: not-allowed; }
 
+.physics-validation { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.physics-validation h3 { margin: 0 0 10px; color: var(--text-strong); font-size: 12px; }
+.physics-validation-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+.physics-validation-grid > div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 10px; }
+.physics-validation-grid span { color: var(--text-muted); }
+.physics-validation-grid strong { color: var(--text-body); font-family: "SFMono-Regular", monospace; font-size: 9px; font-weight: 500; }
+
 @media (min-width: 1500px) {
   .command-grid { grid-template-columns: 280px minmax(600px, 1fr) 310px; }
   .force-section, .environment-section, .score-section, .trend-section, .events-section { padding-left: 20px; padding-right: 20px; }

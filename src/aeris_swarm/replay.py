@@ -38,6 +38,7 @@ class ReplayWriter:
             "recorded_at": datetime.now(timezone.utc).isoformat(),
             "source": "AERIS formal simulation state",
             "runtime": runtime,
+            "dynamics_model": "six_dof_rigid_body",
             "fidelity": "mixed" if config.high_fidelity_per_team else "task-level",
             "scenario": config.name,
             "seed": config.seed,
@@ -59,7 +60,7 @@ class ReplayWriter:
         self.capture()
 
     def _write(self, record: Dict[str, Any]) -> None:
-        self.stream.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+        self.stream.write(json.dumps(record, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n")
 
     def capture(self) -> None:
         state = self.simulation.state
@@ -72,6 +73,8 @@ class ReplayWriter:
             "time_s": round(state.time_s, 3),
             "positions": state.positions.round(3).tolist(),
             "velocities": state.velocities.round(3).tolist(),
+            "orientations": state.orientations.round(5).tolist(),
+            "thrust_n": state.thrust_n.round(3).tolist(),
             "battery_percent": battery_percent.round(2).tolist(),
             "modes": state.modes.astype(int).tolist(),
             "stats": {

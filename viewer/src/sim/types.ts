@@ -10,6 +10,20 @@ export interface SimConfig {
   seed: number
 }
 
+export interface PhysicsMetrics {
+  max_quaternion_error: number
+  max_tilt_deg: number
+  max_angular_rate_dps: number
+  max_speed_ratio: number
+  minimum_altitude_m: number
+  minimum_active_altitude_m: number
+  minimum_distance_m: number | null
+  minimum_clearance_m: number | null
+  collision_count: number
+  ground_contacts: number
+  energy_balance_error_wh: number
+}
+
 export interface SimStats {
   time: number
   redActive: number
@@ -27,6 +41,7 @@ export interface SimStats {
   messagesDelivered?: number
   messagesDropped?: number
   frameCount?: number
+  physics?: PhysicsMetrics
 }
 
 export interface SimEvent {
@@ -41,6 +56,7 @@ export interface SimEvent {
 export interface FrameData {
   positions: Float32Array
   velocities: Float32Array
+  orientations?: Float32Array
   teams: Uint8Array
   states: Uint8Array
   battery: Float32Array

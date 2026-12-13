@@ -40,7 +40,7 @@ class SwarmController:
         self.index_time_s = -1.0
         self.envelope = SafetyEnvelope()
         self.predictive_avoidance = PredictiveAvoidance(specs, self.envelope)
-        self.autonomy = [OnboardAutonomy(i, specs[int(state.spec_indices[i])], self.envelope) for i in range(state.count)]
+        self.autonomy = [OnboardAutonomy(i, specs[int(state.spec_indices[i])], self.envelope, seed + 101 + i) for i in range(state.count)]
         self.auction = DistributedAuction(specs, network)
         self.squad_by_id = {squad.squad_id: squad for squad in squads}
         self.formation_offsets = self._make_formation_offsets()

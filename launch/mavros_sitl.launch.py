@@ -15,6 +15,10 @@ def generate_launch_description():
                 "target_system_id": agent_id + 1,
                 "system_id": 255,
                 "component_id": 1,
+                "plugin_allowlist": [
+                    "command", "global_position", "local_position",
+                    "setpoint_velocity", "sys_status", "sys_time",
+                ],
                 "plugin_denylist": ["distance_sensor"],
             }],
         ))

@@ -62,11 +62,18 @@ class DistributedAuction:
         self.round += 1
         for squad in squads:
             self._receive(squad, state)
+            known_tasks = self.known_tasks.setdefault(squad.squad_id, {})
+            for task_id in [task_id for task_id, task in known_tasks.items() if task.expires_at <= state.time_s]:
+                del known_tasks[task_id]
+            local = self.winners.setdefault(squad.squad_id, {})
+            for task_id in [task_id for task_id in local if task_id >= 10000 and task_id not in known_tasks]:
+                del local[task_id]
         for squad in squads:
             local = self.winners.setdefault(squad.squad_id, {})
             known_tasks = self.known_tasks.setdefault(squad.squad_id, {})
-            if self.round % 5 == 0:
-                for report in known_tasks.values():
+            if self.round % 5 == 2:
+                reports = sorted(known_tasks.values(), key=lambda task: task.created_at, reverse=True)[:2]
+                for report in reports:
                     self.publish_observation(squad, report, squads, state)
             candidates = [
                 task for task in tasks

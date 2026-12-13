@@ -16,6 +16,8 @@ wind_mps: [2.0, 1.0, 0.0]
 communication:
   reliability: 0.96
   base_latency_s: 0.08
+  bitrate_bps: 250000.0
+  packet_overhead_bytes: 64
 nonkinetic_tag:
   radius_m: 24.0
   dwell_s: 1.0

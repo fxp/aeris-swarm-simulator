@@ -75,6 +75,8 @@ class MavrosSITLAdapter:
         entry = self.telemetry.setdefault(agent_id, {})
         entry["position"] = np.asarray([position.x, position.y, position.z])
         entry["velocity"] = np.asarray([velocity.x, velocity.y, velocity.z])
+        orientation = message.pose.pose.orientation
+        entry["orientation"] = np.asarray([orientation.w, orientation.x, orientation.y, orientation.z])
 
     def _on_battery(self, agent_id: int, message) -> None:
         if np.isfinite(message.percentage):
@@ -211,6 +213,8 @@ class MavrosSITLAdapter:
                 state.positions[agent_id] = telemetry["position"]
             if "velocity" in telemetry:
                 state.velocities[agent_id] = telemetry["velocity"]
+            if "orientation" in telemetry:
+                state.orientations[agent_id] = telemetry["orientation"]
             if "battery_fraction" in telemetry:
                 state.battery_wh[agent_id] = float(telemetry["battery_fraction"]) * self.battery_capacities_wh[agent_id]
 
