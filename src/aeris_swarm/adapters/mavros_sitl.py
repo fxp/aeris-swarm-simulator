@@ -87,6 +87,7 @@ class MavrosSITLAdapter:
         entry = self.telemetry.setdefault(agent_id, {})
         entry["connected"] = bool(message.connected)
         entry["armed"] = bool(message.armed)
+        entry["mode"] = str(message.mode)
 
     def _wait_for_connection(self, timeout_s: float = 60.0) -> None:
         deadline = time.monotonic() + timeout_s
@@ -134,7 +135,17 @@ class MavrosSITLAdapter:
             )
         self._wait_until_ready()
         for agent_id in self.external_ids:
-            self._call(self.mode_clients[agent_id], self.SetMode.Request(custom_mode="GUIDED"))
+            for attempt in range(30):
+                try:
+                    self._call(self.mode_clients[agent_id], self.SetMode.Request(custom_mode="GUIDED"))
+                    break
+                except RuntimeError:
+                    self.rclpy.spin_once(self.node, timeout_sec=0.1)
+                    if self.telemetry.get(agent_id, {}).get("mode") == "GUIDED":
+                        break
+                    if attempt == 29:
+                        raise
+                    time.sleep(2.0)
             for attempt in range(120):
                 try:
                     self._call(self.arm_clients[agent_id], self.CommandBool.Request(value=True))

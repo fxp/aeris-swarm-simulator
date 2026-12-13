@@ -17,6 +17,8 @@ def main() -> None:
     parser.add_argument("--max-steps", type=int)
     parser.add_argument("--progress", action="store_true")
     parser.add_argument("--export", type=Path)
+    parser.add_argument("--trace", type=Path, help="Write a gzip-compressed formal replay trajectory")
+    parser.add_argument("--trace-period", type=float, default=0.2, help="Replay sampling period in seconds")
     parser.add_argument("--ros2", action="store_true", help="Connect external agents to local MAVROS SITL namespaces")
     parser.add_argument("--prepare-sitl", action="store_true", help="Arm and take off local SITL agents")
     parser.add_argument("--high-fidelity", type=int, help="Override high-fidelity agents per team")
@@ -28,6 +30,8 @@ def main() -> None:
             parser.error("--high-fidelity must be non-negative")
         config = replace(config, high_fidelity_per_team=args.high_fidelity)
     simulation = Simulation(config, load_airframes(args.airframes))
+    if args.trace_period <= 0:
+        parser.error("--trace-period must be positive")
     adapter = None
     rclpy = None
     if args.ros2:
@@ -40,6 +44,16 @@ def main() -> None:
         external_ids = [index for index, external in enumerate(simulation.state.external) if external]
         capacities = {index: simulation.specs[int(simulation.state.spec_indices[index])].battery_wh for index in external_ids}
         adapter = MavrosSITLAdapter(external_ids, capacities)
+    replay = None
+    if args.trace is not None:
+        from .replay import ReplayWriter
+
+        runtime = (
+            "Gazebo Harmonic / ArduPilot Copter 4.6.3 SITL / ROS 2 Jazzy / MAVROS"
+            if args.ros2
+            else "Python task-level dynamics / distributed autonomy"
+        )
+        replay = ReplayWriter(args.trace, simulation, args.trace_period, runtime)
     try:
         if adapter is not None and args.prepare_sitl:
             adapter.prepare()
@@ -48,6 +62,8 @@ def main() -> None:
         next_progress = 10.0
         while not simulation.finished and (args.max_steps is None or steps < args.max_steps):
             simulation.step(adapter)
+            if replay is not None:
+                replay.after_step()
             steps += 1
             if adapter is not None:
                 remaining = started + simulation.state.time_s - time.perf_counter()
@@ -67,7 +83,11 @@ def main() -> None:
         if args.export:
             args.export.parent.mkdir(parents=True, exist_ok=True)
             args.export.write_text(json.dumps({"summary": result, "events": simulation.events}, indent=2), encoding="utf-8")
+        if replay is not None:
+            print(f"Formal replay: {args.trace} ({replay.frame_count} frames)", flush=True)
     finally:
+        if replay is not None:
+            replay.close()
         if adapter is not None:
             adapter.close()
         if rclpy is not None:

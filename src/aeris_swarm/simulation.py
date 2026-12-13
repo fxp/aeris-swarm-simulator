@@ -73,6 +73,7 @@ class Simulation:
         )
         self.dynamics = PointMassDynamics(self.specs)
         self.last_commands = np.zeros((self.state.count, 3))
+        self._previous_modes = self.state.modes.copy()
 
     def _deploy(self) -> None:
         red_indices = np.arange(self.config.red_count)
@@ -145,6 +146,17 @@ class Simulation:
             if pair not in active_pairs:
                 del self._tag_timers[pair]
 
+    def _record_mode_events(self) -> None:
+        changed = self.state.modes != self._previous_modes
+        for agent_id in np.flatnonzero(changed & (self.state.modes == FlightMode.COMPLETE)):
+            self.events.append({"time_s": round(self.state.time_s, 2), "event": "survey_complete", "agent_id": int(agent_id)})
+        for agent_id in np.flatnonzero(changed & (self.state.modes == FlightMode.RETURN)):
+            self.events.append({"time_s": round(self.state.time_s, 2), "event": "safety_return", "agent_id": int(agent_id)})
+        depleted = self.state.modes == FlightMode.DISABLED
+        depleted &= self.state.battery_wh <= 0.0
+        for agent_id in np.flatnonzero(changed & depleted):
+            self.events.append({"time_s": round(self.state.time_s, 2), "event": "depleted", "agent_id": int(agent_id)})
+
     def step(self, adapter=None) -> None:
         dt_s = self.config.time_step_s
         self._control_accumulator += dt_s
@@ -154,7 +166,9 @@ class Simulation:
         if adapter is not None:
             adapter.apply(self.state, self.last_commands)
         self.dynamics.step(self.state, self.last_commands, self.config.wind_mps, dt_s)
+        self._record_mode_events()
         self._update_tags(dt_s)
+        self._previous_modes[:] = self.state.modes
 
     @property
     def finished(self) -> bool:

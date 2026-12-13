@@ -1,0 +1,92 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --ink-0: oklch(0.16 0.015 210);
+    --ink-1: oklch(0.19 0.018 210);
+    --ink-2: oklch(0.225 0.018 210);
+    --ink-3: oklch(0.29 0.02 210);
+    --line: oklch(0.33 0.022 210);
+    --text-strong: oklch(0.91 0.012 200);
+    --text-body: oklch(0.77 0.015 205);
+    --text-muted: oklch(0.64 0.018 210);
+    --cyan: oklch(0.76 0.12 215);
+    --red: oklch(0.7 0.17 25);
+    --amber: oklch(0.82 0.12 85);
+    --background: 210 20% 8%;
+    --foreground: 195 15% 90%;
+    --card: 210 18% 10%;
+    --card-foreground: 195 15% 90%;
+    --popover: 210 18% 10%;
+    --popover-foreground: 195 15% 90%;
+    --primary: 190 55% 65%;
+    --primary-foreground: 210 25% 10%;
+    --secondary: 210 14% 15%;
+    --secondary-foreground: 195 15% 90%;
+    --muted: 210 14% 15%;
+    --muted-foreground: 205 10% 65%;
+    --accent: 210 14% 17%;
+    --accent-foreground: 195 15% 90%;
+    --destructive: 10 65% 60%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 205 14% 22%;
+    --input: 205 14% 22%;
+    --ring: 190 55% 65%;
+    --radius: 0.35rem;
+  }
+
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+  }
+
+  html, body, #root {
+    min-height: 100%;
+    margin: 0;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    min-width: 320px;
+    font-family: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    background: var(--ink-0);
+    color: var(--text-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input {
+    font: inherit;
+  }
+
+  button {
+    color: inherit;
+  }
+
+  button:not(:disabled), input:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:focus-visible, input:focus-visible, a:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    color: var(--ink-0);
+    background: var(--cyan);
+  }
+
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 4px;
+  }
+}

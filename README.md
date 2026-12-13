@@ -43,7 +43,7 @@ aeris-sim --progress
 docker run --rm -v "$PWD:/work:ro" -w /work \
   -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/work/src \
   python:3.11-slim sh -c \
-  "pip install -q 'numpy>=1.24,<3' 'scipy>=1.10,<2' 'PyYAML>=6,<7' && python -m aeris_swarm.cli --progress"
+  "pip install -q 'numpy>=1.24,<2' 'scipy>=1.10,<2' 'PyYAML>=6,<7' && python -m aeris_swarm.cli --progress"
 ```
 
 ## 构建高保真环境
@@ -70,6 +70,35 @@ docker exec -it aeris-sitl bash -lc \
 
 默认每方各有一架外部高保真实例，其余 1,198 架使用任务级动力学。`AERIS_SIMULATION_ONLY=1` 是 MAVROS 适配器的强制保护条件。
 
+## 正式结果三维回放
+
+`viewer/` 提供 React + Three.js 回放器，直接读取正式核心导出的全部 1,200 架轨迹和事件。页面不运行独立的简化模拟，也不重新计算 Agent 决策。已包含的 `viewer/public/replay/aeris-a07.replay` 可直接回放：
+
+```bash
+cd viewer
+npm ci
+npm run dev
+```
+
+访问 `http://localhost:3000/`，支持暂停、倍速、时间轴拖动、单机详情、事件筛选和 CSV 导出。
+
+生成新记录时，在仓库根目录启动高保真环境并挂载前端输出目录：
+
+```bash
+docker run --rm --name aeris-sitl \
+  -v "$PWD/viewer/public:/output" \
+  aeris-swarm scripts/start_sitl.sh
+```
+
+另一个终端运行完整场景：
+
+```bash
+docker exec aeris-sitl bash -lc \
+  'source /opt/ros/jazzy/setup.bash && AERIS_SIMULATION_ONLY=1 aeris-sim --high-fidelity 1 --ros2 --prepare-sitl --trace /output/replay/aeris-a07.replay --progress'
+```
+
+`--trace` 每 200 ms 记录位置、速度、电量、飞行模式、任务统计和 SITL 遥测，文件采用 gzip 压缩 JSON Lines。元数据保留种子、步长、机型和运行环境；真实任务事件追加在记录末尾。原生场景也可通过 `aeris-sim --trace <路径>` 导出。
+
 ## 主要文件
 
 - `src/aeris_swarm/allocation.py`：分布式拍卖和赢家一致性。
@@ -77,7 +106,8 @@ docker exec -it aeris-sitl bash -lc \
 - `src/aeris_swarm/communications.py`：时延、丢包和无线距离模型。
 - `src/aeris_swarm/tracking.py`：恒速卡尔曼目标跟踪。
 - `src/aeris_swarm/dynamics.py`：任务级动力学和能耗。
-- `src/aeris_swarm/adapters/mavros_sitl.py`：仅限本地 SITL 的飞控桥接。
+- `src/aeris_swarm/replay.py`：正式状态、统计和事件的压缩轨迹导出。
+- `viewer/`：正式记录的三维回放界面。
 - `worlds/aeris_sitl.sdf`：双方共享的 Gazebo 高保真场景。
 
 ## 验证边界
@@ -85,6 +115,8 @@ docker exec -it aeris-sitl bash -lc \
 原生任务级引擎已完成 180 秒全程回归：红方完成 279 架次区域任务，蓝方完成 42 次非动能标记；兵力守恒、电池、地面高度、速度包线和动态任务本地认知来源断言均通过，运行约 3.08 倍实时。三个独立种子的 60 秒对照实验均产生双方任务结果，通信丢包率约 4%。同种子状态重放一致，超抗风、低储备电量、电量耗尽和地理围栏测试均通过。
 
 正式 `aeris-swarm` 镜像已通过完全不挂载源码的冷启动验证：启动 Gazebo、两架 ArduPilot SITL 和 MAVROS 后，运行 `aeris-sim --high-fidelity 1 --ros2 --prepare-sitl --max-steps 200 --progress`，红方实例进入 TRANSIT，位置为 `[-707.01, 2.09, 56.01] m`，速度为 `[13.18, 0.53, 6.37] m/s`；蓝方实例进入 SEARCH，位置为 `[512.16, 0.66, 67.63] m`，速度为 `[7.51, 1.2, 5.78] m/s`。10 秒群控墙钟耗时 10.132 秒，为 0.987 倍实时；准备阶段包含连接、传感器就绪、预检和起飞，约 80 秒。
+
+完整混合精度回放也已生成：180 秒、901 帧、压缩后约 20.91 MB，红方完成 279 架次任务，蓝方完成 46 次非动能标记。红方 SITL 位移约 1,109 m 并进入 COMPLETE，蓝方 SITL 位移约 34 m。轨迹采样与 gzip 导出开启时，1,200 架群控墙钟耗时 292.142 秒，为 0.616 倍实时。
 
 Gazebo 高保真模型目前复用 ArduPilot 官方 Iris 旋翼模型作为飞控动力学代理；公开产品参数约束任务级包线，但不能据此声称已精确复现 DJI 气动、电机或电池曲线。精确机型模型需要实测惯量、电机拉力系数和系统辨识数据。
 
