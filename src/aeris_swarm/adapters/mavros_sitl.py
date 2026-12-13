@@ -91,11 +91,19 @@ class MavrosSITLAdapter:
 
     def _wait_for_connection(self, timeout_s: float = 60.0) -> None:
         deadline = time.monotonic() + timeout_s
+        stable_since = None
         while time.monotonic() < deadline:
             self.rclpy.spin_once(self.node, timeout_sec=0.1)
-            if all(self.telemetry.get(agent_id, {}).get("connected", False) for agent_id in self.external_ids):
-                return
-        raise RuntimeError("SITL agents did not establish MAVLink connections")
+            connected = all(self.telemetry.get(agent_id, {}).get("connected", False) for agent_id in self.external_ids)
+            now = time.monotonic()
+            if connected:
+                if stable_since is None:
+                    stable_since = now
+                elif now - stable_since >= 3.0:
+                    return
+            else:
+                stable_since = None
+        raise RuntimeError("SITL agents did not establish stable MAVLink connections")
 
     def _wait_until_ready(self, timeout_s: float = 90.0) -> None:
         deadline = time.monotonic() + timeout_s
@@ -116,7 +124,7 @@ class MavrosSITLAdapter:
         if not client.wait_for_service(timeout_sec=10.0):
             raise RuntimeError(f"SITL service unavailable: {client.srv_name}")
         future = client.call_async(request)
-        self.rclpy.spin_until_future_complete(self.node, future, timeout_sec=10.0)
+        self.rclpy.spin_until_future_complete(self.node, future, timeout_sec=30.0)
         if not future.done():
             raise RuntimeError(f"SITL service timed out: {client.srv_name}")
         response = future.result()
@@ -129,10 +137,17 @@ class MavrosSITLAdapter:
     def prepare(self, takeoff_altitude_m: float = 45.0) -> None:
         self._wait_for_connection()
         for agent_id in self.external_ids:
-            self._call(
-                self.stream_clients[agent_id],
-                self.StreamRate.Request(stream_id=0, message_rate=10, on_off=True),
-            )
+            for attempt in range(30):
+                try:
+                    self._call(
+                        self.stream_clients[agent_id],
+                        self.StreamRate.Request(stream_id=0, message_rate=10, on_off=True),
+                    )
+                    break
+                except RuntimeError:
+                    if attempt == 29:
+                        raise
+                    time.sleep(2.0)
         self._wait_until_ready()
         for agent_id in self.external_ids:
             for attempt in range(30):
@@ -156,7 +171,18 @@ class MavrosSITLAdapter:
                     time.sleep(2.0)
             request = self.CommandTOL.Request()
             request.altitude = float(takeoff_altitude_m)
-            self._call(self.takeoff_clients[agent_id], request)
+            for attempt in range(30):
+                try:
+                    self._call(self.takeoff_clients[agent_id], request)
+                    break
+                except RuntimeError:
+                    time.sleep(2.0)
+                    self.rclpy.spin_once(self.node, timeout_sec=0.1)
+                    altitude = self.telemetry.get(agent_id, {}).get("position", np.zeros(3))[2]
+                    if altitude >= 1.0:
+                        break
+                    if attempt == 29:
+                        raise
         self._wait_for_takeoff(takeoff_altitude_m)
 
     def _wait_for_takeoff(self, altitude_m: float, timeout_s: float = 90.0) -> None:
