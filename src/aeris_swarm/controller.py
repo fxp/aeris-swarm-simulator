@@ -27,6 +27,7 @@ class SwarmController:
         wind_mps: npt.NDArray[np.float64],
         seed: int,
         llm: Optional[LLMDecisionEngine] = None,
+        vision=None,
     ) -> None:
         self.state = state
         self.squads = list(squads)
@@ -49,6 +50,7 @@ class SwarmController:
         self.last_observation_s = -1.0
         self.last_commands = np.zeros((state.count, 3))
         self.llm = llm
+        self.vision = vision
 
     def _make_formation_offsets(self) -> npt.NDArray[np.float64]:
         offsets = np.zeros((self.state.count, 3))
@@ -71,6 +73,8 @@ class SwarmController:
             self.observed_tasks.pop(target_id, None)
         for squad in self.squads:
             if squad.team != Team.BLUE or not self.state.active[squad.leader_id]:
+                continue
+            if self.vision is not None:
                 continue
             spec = self.specs[int(self.state.spec_indices[squad.leader_id])]
             candidates = self.spatial.query(
@@ -111,10 +115,14 @@ class SwarmController:
             )
             self.observed_tasks[target_id] = task
             self.auction.publish_observation(squad, task, self.squads, self.state)
+        if self.vision is not None:
+            for squad, task in self.vision.update(self.state, self.squads, self.tasks()):
+                self.observed_tasks[task.task_id] = task
+                self.auction.publish_observation(squad, task, self.squads, self.state)
 
     def control_step(self) -> npt.NDArray[np.float64]:
         now = self.state.time_s
-        if now - self.last_observation_s >= 0.5:
+        if now + 1e-9 - self.last_observation_s >= (0.2 if self.vision is not None else 0.5):
             self.update_observations()
             self.last_observation_s = now
         if self.index_time_s != now:

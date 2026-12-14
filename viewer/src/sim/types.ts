@@ -28,6 +28,16 @@ export interface LLMMetrics {
   team_directives: number
 }
 
+export interface VisionMetrics {
+  camera_frames: number
+  camera_sensors: number
+  detections: number
+  false_candidates: number
+  active_tracks: number
+  locked_tracks: number
+  coasting_tracks: number
+}
+
 export interface PhysicsMetrics {
   max_quaternion_error: number
   max_tilt_deg: number
@@ -60,6 +70,7 @@ export interface SimStats {
   messagesDropped?: number
   frameCount?: number
   llm?: LLMMetrics | null
+  vision?: VisionMetrics | null
   physics?: PhysicsMetrics
 }
 
@@ -128,6 +139,7 @@ export interface ReplayMetadata {
   teams: number[]
   external_agents: number[]
   llm?: LLMMetrics | null
+  vision?: VisionMetrics | null
   airframes: {
     model: string
     manufacturer: string

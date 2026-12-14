@@ -44,7 +44,7 @@ class ScenarioConfig:
 
 
 class Simulation:
-    def __init__(self, config: ScenarioConfig, airframes: Dict[str, DroneSpec], llm=None) -> None:
+    def __init__(self, config: ScenarioConfig, airframes: Dict[str, DroneSpec], llm=None, vision=None) -> None:
         self.config = config
         self.random = np.random.default_rng(config.seed)
         self.specs = [airframes[config.red_airframe], airframes[config.blue_airframe]]
@@ -74,8 +74,10 @@ class Simulation:
             config.wind_mps,
             config.seed + 2,
             llm,
+            vision,
         )
         self.llm = llm
+        self.vision = vision
         self.dynamics = RigidBodyDynamics(self.specs)
         self.physics = PhysicsMonitor(self.state, self.specs)
         self.last_commands = np.zeros((self.state.count, 3))
@@ -132,10 +134,16 @@ class Simulation:
         active_pairs = set()
         blue_ids = np.flatnonzero((self.state.teams == Team.BLUE) & self.state.active)
         for blue_id in blue_ids:
-            task_id = int(self.state.task_ids[blue_id])
-            if task_id < 10000:
-                continue
-            red_id = task_id - 10000
+            if self.vision is not None:
+                engagement = self.vision.engagement_for(int(blue_id), self.state)
+                if engagement is None:
+                    continue
+                red_id, _ = engagement
+            else:
+                task_id = int(self.state.task_ids[blue_id])
+                if task_id < 10000:
+                    continue
+                red_id = task_id - 10000
             if red_id >= self.config.red_count or not self.state.active[red_id]:
                 continue
             distance = float(np.linalg.norm(self.state.positions[blue_id] - self.state.positions[red_id]))
@@ -211,6 +219,7 @@ class Simulation:
             "bytes_queued": self.controller.network.bytes_queued,
             "physics": self.physics.summary(self.state),
             "llm": self.llm.metrics() if self.llm is not None else None,
+            "vision": self.vision.metrics() if self.vision is not None else None,
             "external_agents": [
                 {
                     "agent_id": int(agent_id),

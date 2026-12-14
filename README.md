@@ -39,6 +39,22 @@ aeris-sim --llm-model offline-contract --llm-bootstrap --max-steps 20 --strict-p
 
 真实模型输出具有随机性，且异步响应受推理延迟影响，因此使用真实 LLM 时不承诺同种子完全重放；轨迹会记录模型、提供商、延迟和指令覆盖统计。
 
+## Agent 与传统 CV 协同
+
+`--vision` 启用真实 OpenCV 图像处理。每个蓝方编队领队的虚拟相机会生成带噪声的透视图像；检测器只能读取像素，不能读取目标全局位置。管线包括颜色分割、形态学闭运算、连通域候选、连续帧数据关联、批量 Lucas–Kanade 光流补跟、单目尺寸测距和三维卡尔曼滤波。
+
+团队与编队 Agent 只接收本团队/编队认知中的 CV 航迹，并分配任务。非动能标记同时要求 CV 连续锁定和模拟空间条件；遮挡会降低置信度，补跟超过时限会删除航迹并撤销锁定。真实身份仅在评分端核对，不提供给 Agent 作为感知输入。
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e '.[vision]'
+.venv/bin/aeris-sim --vision --llm-model offline-contract --llm-bootstrap --strict-physics
+```
+
+将 `offline-contract` 替换为 `qwen3-vl:8b-ms` 即可使用真实本地 LLM。近距端到端验证中，CV 航迹 `21001` 被团队 LLM 和编队 LLM 同时分配，单机进入 SEARCH，并成功锁定对应红方。默认页面 `?trace=vision` 可查看独立的 Agent+CV 正式回放，包括相机帧、检测、活动航迹、锁定和补跟统计。
+
+完整 Agent+CV 回归完成 180 秒、901 帧和 10,800 个相机帧，共 106,951 次检测。末帧包含 629 条活动航迹、306 条锁定航迹和 296 条补跟航迹；红方完成 205 架次区域任务，蓝方完成 1 次非动能标记。零碰撞、零地面接触，最低活动高度 13.868 m，电量守恒误差约 6.6×10⁻¹² Wh。大量近距目标会显著增加 CV 计算量，本次含轨迹导出运行约 0.308 倍实时。
+
 ## 公开机型参数
 
 | 参数 | Matrice 350 RTK | Mavic 3E |

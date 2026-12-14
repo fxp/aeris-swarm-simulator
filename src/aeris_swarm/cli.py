@@ -28,6 +28,7 @@ def main() -> None:
     parser.add_argument("--llm-workers", type=int, default=2)
     parser.add_argument("--llm-timeout", type=float, default=45.0)
     parser.add_argument("--llm-bootstrap", action="store_true", help="Require valid LLM commands for every agent before starting")
+    parser.add_argument("--vision", action="store_true", help="Use camera-image detection, optical flow and CV-lock engagement")
     args = parser.parse_args()
 
     config = ScenarioConfig.load(args.scenario)
@@ -51,7 +52,14 @@ def main() -> None:
             workers=args.llm_workers,
         )
         llm = LLMDecisionEngine(llm_config, [specs[config.red_airframe], specs[config.blue_airframe]])
-    simulation = Simulation(config, specs, llm)
+    vision = None
+    if args.vision:
+        try:
+            from .vision import VisionSystem
+        except ImportError as error:
+            parser.error(f"CV support requires the vision extra: {error}")
+        vision = VisionSystem([specs[config.red_airframe], specs[config.blue_airframe]], config.seed + 3)
+    simulation = Simulation(config, specs, llm, vision)
     if args.trace_period <= 0:
         parser.error("--trace-period must be positive")
     adapter = None

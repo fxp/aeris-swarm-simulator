@@ -39,6 +39,7 @@ class ReplayWriter:
             "source": "AERIS formal simulation state",
             "runtime": runtime,
             "llm": simulation.llm.metrics() if simulation.llm is not None else None,
+            "vision": simulation.vision.metrics() if simulation.vision is not None else None,
             "dynamics_model": "six_dof_rigid_body",
             "fidelity": "mixed" if config.high_fidelity_per_team else "task-level",
             "scenario": config.name,

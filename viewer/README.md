@@ -32,6 +32,8 @@ npm run dev
 
 `public/replay/aeris-llm.replay` 存放真实 Ollama `qwen3-vl:8b-ms` 的千架分组引导验证记录，通过 `http://localhost:3000/?trace=llm` 查看；该记录明确标注为短时长模型覆盖验收，不替代默认的完整 180 秒物理演练。实际记录包含 26 次调用、24 个团队指令和 1,200 条有效单机指令，零失败、零非法、零回退。
 
+`public/replay/aeris-vision.replay` 存放 Agent+CV 对抗记录，通过 `http://localhost:3000/?trace=vision` 查看。CV 使用真实 OpenCV 检测、批量 Lucas–Kanade 光流和三维卡尔曼跟踪，页面可查看相机帧、检测、活动/锁定航迹与补跟统计。完整记录包含 180 秒、901 帧、10,800 个相机帧和 106,951 次检测，末帧有 629 条活动航迹和 306 条锁定航迹。
+
 ## 从正式核心重新生成
 
 在仓库根目录执行：

@@ -53,6 +53,7 @@ function mapStats(raw: RawFrame['stats'], frameCount: number): SimStats {
     messagesDropped: raw.messages_dropped,
     frameCount,
     llm: raw.llm as SimStats['llm'],
+    vision: raw.vision as SimStats['vision'],
     physics: raw.physics as SimStats['physics'],
   }
 }
@@ -141,7 +142,8 @@ export function useSimulation() {
       framesRef.current = []
       liveFrameRef.current = null
       try {
-        const traceName = new URLSearchParams(window.location.search).get('trace') === 'llm' ? 'aeris-llm' : 'aeris-a07'
+        const requestedTrace = new URLSearchParams(window.location.search).get('trace')
+        const traceName = requestedTrace === 'llm' ? 'aeris-llm' : requestedTrace === 'vision' ? 'aeris-vision' : 'aeris-a07'
         const response = await fetch(`${import.meta.env.BASE_URL}replay/${traceName}.replay`, { signal: controller.signal })
         if (!response.ok) throw new Error(`轨迹读取失败：HTTP ${response.status}`)
         const compressed = await response.arrayBuffer()

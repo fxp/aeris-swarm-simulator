@@ -289,6 +289,7 @@ export default function App() {
             <div><span>消息投递 / 发送</span><strong>{deliveryRate}%</strong></div>
             <div><span>渲染实例</span><strong>{redCount + blueCount}</strong></div>
             {displayStats.llm && <div><span>LLM 指令覆盖 / 回退</span><strong>{displayStats.llm.active_agents} / {displayStats.llm.fallback_agents}</strong></div>}
+            {displayStats.vision && <div><span>CV 活动 / 锁定航迹</span><strong>{displayStats.vision.active_tracks} / {displayStats.vision.locked_tracks}</strong></div>}
           </div>
         </aside>
       </main>
@@ -307,6 +308,18 @@ export default function App() {
               <div><Shield size={18} /><h3>任务判定与机型边界</h3><p>红方统计区域任务完成架次，蓝方统计持续非动能标记。高保真机体使用官方 Iris 代理，DJI 精确惯量、电机与电池曲线尚未标定。</p></div>
             </div>
             <div className="model-formula provenance-line"><span>运行环境</span><code>{metadata?.runtime ?? '正在读取轨迹元数据'}</code></div>
+            {displayStats.vision && (
+              <div className="physics-validation">
+                <h3>传统 CV 感知与火控锁定</h3>
+                <div className="physics-validation-grid">
+                  <div><span>相机帧 / 传感器</span><strong>{displayStats.vision.camera_frames} / {displayStats.vision.camera_sensors}</strong></div>
+                  <div><span>目标检测</span><strong>{displayStats.vision.detections}</strong></div>
+                  <div><span>活动航迹 / 锁定</span><strong>{displayStats.vision.active_tracks} / {displayStats.vision.locked_tracks}</strong></div>
+                  <div><span>补跟航迹</span><strong>{displayStats.vision.coasting_tracks}</strong></div>
+                  <div><span>未关联候选</span><strong>{displayStats.vision.false_candidates}</strong></div>
+                </div>
+              </div>
+            )}
             {displayStats.llm && (
               <div className="physics-validation llm-validation">
                 <h3>LLM 分层控制</h3>

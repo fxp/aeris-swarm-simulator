@@ -101,12 +101,37 @@ class OfflineContractProvider:
     def complete_json(self, system_prompt: str, user_payload: Dict[str, Any]) -> ProviderResponse:
         started = time.monotonic()
         if "drones" in user_payload:
-            payload = {
-                "commands": [
-                    {"id": drone["id"], "mode": int(FlightMode.HOLD), "v": [0.0, 0.0, 0.0], "task": user_payload["tasks"][0]["id"]}
-                    for drone in user_payload["drones"]
-                ]
-            }
+            commands = []
+            for drone in user_payload["drones"]:
+                task = min(
+                    user_payload["tasks"],
+                    key=lambda item: float(np.linalg.norm(np.asarray(item["position"]) - np.asarray(drone["position"]))),
+                )
+                local_index = user_payload["drones"].index(drone)
+                angle = local_index * 2.399963229728653
+                radius = 3.0 * np.sqrt(local_index)
+                formation = np.asarray([
+                    np.cos(angle) * radius,
+                    np.sin(angle) * radius,
+                    (local_index % 5 - 2) * 2.5,
+                ])
+                offset = np.asarray(task["position"]) + formation - np.asarray(drone["position"])
+                distance = float(np.linalg.norm(offset))
+                limits = user_payload["limits"]
+                if distance > 1e-6:
+                    speed = min(limits["horizontal_speed_mps"] * 0.65, np.sqrt(2.0 * 1.5 * distance) * 0.7)
+                    velocity = offset / distance * speed
+                else:
+                    velocity = np.zeros(3)
+                velocity[2] = np.clip(velocity[2], -limits["descent_mps"], limits["ascent_mps"])
+                if distance > task["radius_m"]:
+                    mode = FlightMode.TRANSIT
+                elif task["kind"] == "SURVEY":
+                    mode = FlightMode.COMPLETE
+                else:
+                    mode = FlightMode.SEARCH
+                commands.append({"id": drone["id"], "mode": int(mode), "v": velocity.round(3).tolist(), "task": task["id"]})
+            payload = {"commands": commands}
         else:
             payload = {
                 "directives": [
@@ -129,6 +154,7 @@ class LLMDecisionEngine:
         self.commands: Dict[int, AgentCommand] = {}
         self.command_times: Dict[int, float] = {}
         self.directives: Dict[int, Dict[str, Any]] = {}
+        self.team_task_ids: Dict[int, set] = {}
         self.last_team_schedule_s = float("-inf")
         self.last_squad_schedule_s: Dict[int, float] = {}
         self.calls = 0
@@ -153,8 +179,12 @@ class LLMDecisionEngine:
             "expires_s": task.expires_at,
         }
 
-    def _team_payload(self, team: Team, squads: Sequence[Squad], tasks: Sequence[Task], state: SwarmState) -> Dict[str, Any]:
-        team_tasks = [self._task_payload(task) for task in tasks if task.team == team and task.kind.name != "OBSERVE"]
+    def _team_payload(self, team: Team, squads: Sequence[Squad], tasks: Sequence[Task], state: SwarmState, observation_ids=None) -> Dict[str, Any]:
+        team_tasks = [
+            self._task_payload(task)
+            for task in tasks
+            if task.team == team and (task.kind != TaskKind.OBSERVE or observation_ids is None or task.task_id in observation_ids)
+        ]
         return {
             "time_s": state.time_s,
             "team": team.name,
@@ -198,12 +228,16 @@ class LLMDecisionEngine:
             ],
         }
 
-    def _schedule_teams(self, squads: Sequence[Squad], tasks: Sequence[Task], state: SwarmState) -> None:
+    def _schedule_teams(self, squads: Sequence[Squad], tasks: Sequence[Task], state: SwarmState, observations=None) -> None:
         for team in (Team.RED, Team.BLUE):
             key = f"team:{int(team)}"
             if key in self.pending:
                 continue
-            payload = self._team_payload(team, squads, tasks, state)
+            observation_ids = None if observations is None else {
+                task_id for squad in squads if squad.team == team for task_id in observations.get(squad.squad_id, {})
+            }
+            payload = self._team_payload(team, squads, tasks, state, observation_ids)
+            self.team_task_ids[int(team)] = {task["id"] for task in payload["tasks"]}
             system = (
                 f"You are the {team.name} swarm commander. Coordinate squads using only the supplied tasks. "
                 "Return JSON with directives: [{squad_id, task_id, objective}]. "
@@ -218,7 +252,7 @@ class LLMDecisionEngine:
             key = f"squad:{squad.squad_id}"
             if key in self.pending:
                 continue
-            observation_ids = set() if observations is None else set(observations.get(squad.squad_id, {}))
+            observation_ids = None if observations is None else set(observations.get(squad.squad_id, {}))
             payload = self._squad_payload(squad, tasks, state, homes, observation_ids)
             system = (
                 f"You control every drone in squad {squad.squad_id}. Output only this JSON shape: "
@@ -250,8 +284,11 @@ class LLMDecisionEngine:
                     valid_ids = {squad.squad_id for squad in squads if squad.team == team}
                     for directive in response.payload.get("directives", []):
                         squad_id = int(directive["squad_id"])
-                        if squad_id in valid_ids:
-                            self.directives[squad_id] = directive
+                        task_id = directive.get("task_id")
+                        if squad_id not in valid_ids or (task_id is not None and int(task_id) not in self.team_task_ids[int(team)]):
+                            self.invalid_commands += 1
+                            continue
+                        self.directives[squad_id] = directive
                 else:
                     squad = squad_by_key[key]
                     self._accept_commands(squad, response.payload, state)
@@ -320,7 +357,7 @@ class LLMDecisionEngine:
             self.commands.pop(agent_id, None)
             self.command_times.pop(agent_id, None)
         if state.time_s - self.last_team_schedule_s >= self.config.team_period_s:
-            self._schedule_teams(squads, tasks, state)
+            self._schedule_teams(squads, tasks, state, observations)
         for squad in squads:
             last_s = self.last_squad_schedule_s.get(squad.squad_id, float("-inf"))
             if state.time_s - last_s >= self.config.squad_period_s:
