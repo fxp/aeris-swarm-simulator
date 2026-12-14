@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Dict, List, Sequence
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 import numpy.typing as npt
@@ -11,6 +11,7 @@ from .avoidance import PredictiveAvoidance
 from .communications import CommunicationNetwork
 from .models import DroneSpec, Squad, SwarmState, Task, TaskKind, Team
 from .index import SpatialIndex
+from .llm import LLMDecisionEngine
 from .tracking import ConstantVelocityTrack
 
 
@@ -25,6 +26,7 @@ class SwarmController:
         network: CommunicationNetwork,
         wind_mps: npt.NDArray[np.float64],
         seed: int,
+        llm: Optional[LLMDecisionEngine] = None,
     ) -> None:
         self.state = state
         self.squads = list(squads)
@@ -46,6 +48,7 @@ class SwarmController:
         self.formation_offsets = self._make_formation_offsets()
         self.last_observation_s = -1.0
         self.last_commands = np.zeros((state.count, 3))
+        self.llm = llm
 
     def _make_formation_offsets(self) -> npt.NDArray[np.float64]:
         offsets = np.zeros((self.state.count, 3))
@@ -118,6 +121,8 @@ class SwarmController:
             self.spatial.rebuild(self.state.positions, self.state.active)
             self.index_time_s = now
         self.auction.run_round(self.tasks(), self.squads, self.state)
+        if self.llm is not None:
+            self.llm.update(self.state, self.squads, self.tasks(), self.homes, self.auction.known_tasks)
         neighbor_lists = self.spatial.query_all(self.state.positions, 48.0)
         avoidance = self.predictive_avoidance.compute(self.state, neighbor_lists)
         task_by_id = {task.task_id: task for task in self.tasks()}
@@ -135,6 +140,7 @@ class SwarmController:
                 self.homes[agent_id],
                 self.wind_mps,
                 avoidance[agent_id],
+                self.llm.command_for(agent_id) if self.llm is not None else None,
             )
             self.last_commands[agent_id] = command.velocity_mps
             self.state.modes[agent_id] = command.mode

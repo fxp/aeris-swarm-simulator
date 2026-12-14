@@ -44,7 +44,7 @@ class ScenarioConfig:
 
 
 class Simulation:
-    def __init__(self, config: ScenarioConfig, airframes: Dict[str, DroneSpec]) -> None:
+    def __init__(self, config: ScenarioConfig, airframes: Dict[str, DroneSpec], llm=None) -> None:
         self.config = config
         self.random = np.random.default_rng(config.seed)
         self.specs = [airframes[config.red_airframe], airframes[config.blue_airframe]]
@@ -73,7 +73,9 @@ class Simulation:
             network,
             config.wind_mps,
             config.seed + 2,
+            llm,
         )
+        self.llm = llm
         self.dynamics = RigidBodyDynamics(self.specs)
         self.physics = PhysicsMonitor(self.state, self.specs)
         self.last_commands = np.zeros((self.state.count, 3))
@@ -177,6 +179,9 @@ class Simulation:
         self._record_mode_events()
         self._update_tags(dt_s)
         self._previous_modes[:] = self.state.modes
+        if self.llm is not None:
+            for event in self.llm.drain_events():
+                self.events.append({"time_s": round(self.state.time_s, 2), **event})
 
     @property
     def finished(self) -> bool:
@@ -205,6 +210,7 @@ class Simulation:
             "range_dropped": self.controller.network.range_dropped,
             "bytes_queued": self.controller.network.bytes_queued,
             "physics": self.physics.summary(self.state),
+            "llm": self.llm.metrics() if self.llm is not None else None,
             "external_agents": [
                 {
                     "agent_id": int(agent_id),
@@ -216,3 +222,7 @@ class Simulation:
                 for agent_id in np.flatnonzero(self.state.external)
             ],
         }
+
+    def close(self) -> None:
+        if self.llm is not None:
+            self.llm.close()

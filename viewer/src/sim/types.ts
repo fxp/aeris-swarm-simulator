@@ -10,6 +10,24 @@ export interface SimConfig {
   seed: number
 }
 
+export interface LLMMetrics {
+  provider: string
+  model: string
+  endpoint: string
+  calls: number
+  failures: number
+  invalid_commands: number
+  valid_commands: number
+  active_agents: number
+  fallback_agents: number
+  pending_requests: number
+  prompt_tokens: number
+  completion_tokens: number
+  last_call_latency_s: number
+  last_error: string
+  team_directives: number
+}
+
 export interface PhysicsMetrics {
   max_quaternion_error: number
   max_tilt_deg: number
@@ -41,6 +59,7 @@ export interface SimStats {
   messagesDelivered?: number
   messagesDropped?: number
   frameCount?: number
+  llm?: LLMMetrics | null
   physics?: PhysicsMetrics
 }
 
@@ -108,6 +127,7 @@ export interface ReplayMetadata {
   communication: { reliability: number; base_latency_s: number }
   teams: number[]
   external_agents: number[]
+  llm?: LLMMetrics | null
   airframes: {
     model: string
     manufacturer: string

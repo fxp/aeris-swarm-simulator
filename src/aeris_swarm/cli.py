@@ -23,6 +23,11 @@ def main() -> None:
     parser.add_argument("--ros2", action="store_true", help="Connect external agents to local MAVROS SITL namespaces")
     parser.add_argument("--prepare-sitl", action="store_true", help="Arm and take off local SITL agents")
     parser.add_argument("--high-fidelity", type=int, help="Override high-fidelity agents per team")
+    parser.add_argument("--llm-model", help="Local or OpenAI-compatible model name; offline-contract is an explicit test double")
+    parser.add_argument("--llm-endpoint", default="http://127.0.0.1:11434/api/chat")
+    parser.add_argument("--llm-workers", type=int, default=2)
+    parser.add_argument("--llm-timeout", type=float, default=45.0)
+    parser.add_argument("--llm-bootstrap", action="store_true", help="Require valid LLM commands for every agent before starting")
     args = parser.parse_args()
 
     config = ScenarioConfig.load(args.scenario)
@@ -30,7 +35,23 @@ def main() -> None:
         if args.high_fidelity < 0:
             parser.error("--high-fidelity must be non-negative")
         config = replace(config, high_fidelity_per_team=args.high_fidelity)
-    simulation = Simulation(config, load_airframes(args.airframes))
+    if args.llm_workers < 1:
+        parser.error("--llm-workers must be positive")
+    if args.llm_bootstrap and not args.llm_model:
+        parser.error("--llm-bootstrap requires --llm-model")
+    llm = None
+    specs = load_airframes(args.airframes)
+    if args.llm_model:
+        from .llm import LLMConfig, LLMDecisionEngine
+
+        llm_config = LLMConfig(
+            model=args.llm_model,
+            endpoint=args.llm_endpoint,
+            timeout_s=args.llm_timeout,
+            workers=args.llm_workers,
+        )
+        llm = LLMDecisionEngine(llm_config, [specs[config.red_airframe], specs[config.blue_airframe]])
+    simulation = Simulation(config, specs, llm)
     if args.trace_period <= 0:
         parser.error("--trace-period must be positive")
     adapter = None
@@ -46,18 +67,20 @@ def main() -> None:
         capacities = {index: simulation.specs[int(simulation.state.spec_indices[index])].battery_wh for index in external_ids}
         adapter = MavrosSITLAdapter(external_ids, capacities)
     replay = None
-    if args.trace is not None:
-        from .replay import ReplayWriter
-
-        runtime = (
-            "Gazebo Harmonic / ArduPilot Copter 4.6.3 SITL / ROS 2 Jazzy / MAVROS"
-            if args.ros2
-            else "Python task-level dynamics / distributed autonomy"
-        )
-        replay = ReplayWriter(args.trace, simulation, args.trace_period, runtime)
+    runtime = (
+        "Gazebo Harmonic / ArduPilot Copter 4.6.3 SITL / ROS 2 Jazzy / MAVROS"
+        if args.ros2
+        else "Python task-level dynamics / distributed autonomy"
+    )
     try:
         if adapter is not None and args.prepare_sitl:
             adapter.prepare()
+        if llm is not None and args.llm_bootstrap:
+            llm.bootstrap(simulation.state, simulation.squads, simulation.controller.tasks(), simulation.homes)
+        if args.trace is not None:
+            from .replay import ReplayWriter
+
+            replay = ReplayWriter(args.trace, simulation, args.trace_period, runtime)
         started = time.perf_counter()
         steps = 0
         next_progress = 10.0
@@ -95,6 +118,7 @@ def main() -> None:
             adapter.close()
         if rclpy is not None:
             rclpy.shutdown()
+        simulation.close()
 
 
 if __name__ == "__main__":

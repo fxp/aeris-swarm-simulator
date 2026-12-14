@@ -11,6 +11,34 @@
 - **高保真层**：ArduPilot 执行 Guided 模式速度控制和底层姿态/电机控制，Gazebo 执行刚体、旋翼和传感器仿真，MAVROS 通过各实例独立目录和 TCP 串口回传里程计与电池状态。准备阶段依次等待 MAVLink 连接、10 Hz 数据流、GPS/位置就绪、飞控预检和约 43 m 起飞高度。
 - **对抗表达**：区域勘测、巡逻和持续非动能标记，不包含实机连接或武器效果模型。
 
+## 层级 LLM 控制
+
+团队、编队和单机均可由 LLM 控制。两个团队 Agent 每 30 秒生成编队任务指令；24 个编队 Agent 每 20 秒为各自 50 架无人机生成独立的速度、模式和任务意图。为降低推理量，每个编队响应使用 1–5 个显式无人机 ID 分组，引擎展开后逐架校验成员、重复 ID、任务、模式和速度范围，每架仅执行模型分配给自己的指令。刚体动力学与安全控制器仍以 20 Hz 执行预测避障、返航、地理围栏、最低高度、加减速和姿态限制，LLM 不能关闭这些约束。
+
+默认使用本机 Ollama 的原生 `/api/chat` 接口（兼容 OpenAI 的远程端点也可配置）：
+
+```bash
+aeris-sim \
+  --llm-model qwen3-vl:8b-ms \
+  --llm-bootstrap \
+  --llm-timeout 180 \
+  --strict-physics
+```
+
+`--llm-bootstrap` 会先等待两个团队和全部 24 个编队的真实响应，只有 1,200 架均收到合法 LLM 指令才开始仿真，适合验证完整覆盖。常规异步模式不阻塞物理步进，响应未完成、超时或非法时保留上一指令并按需回退到规则自治，摘要记录覆盖率、回退数、失败、延迟和 token 用量。
+
+默认端点为 `http://127.0.0.1:11434/api/chat`，可通过 `--llm-endpoint` 修改；远程兼容服务如需鉴权，在运行环境中设置 `AERIS_LLM_API_KEY`。`--llm-workers` 控制并发请求数。在 Docker 中使用真实 LLM 时，端点必须从容器网络可达；使用本机 Ollama 时推荐按上述方式运行原生 Python。
+
+`offline-contract` 是显式的合约测试替身，只验证调度、覆盖和安全接口，不能当作真实 LLM 结果：
+
+```bash
+aeris-sim --llm-model offline-contract --llm-bootstrap --max-steps 20 --strict-physics
+```
+
+真实千架引导已完成验收：Ollama `qwen3-vl:8b-ms` 完成 26 次调用，产生 24 个团队指令和 1,200 条有效单机指令，失败、非法指令和回退均为 0；使用 80,585 个输入 token 和 7,198 个输出 token，严格物理检查通过。末帧 1,050 架为 TRANSIT、150 架为 SEARCH，全部 1,200 架水平速度超过 0.1 m/s。该短时长覆盖记录可通过页面 `http://localhost:3000/?trace=llm` 查看，默认页面仍保留完整 180 秒物理演练。
+
+真实模型输出具有随机性，且异步响应受推理延迟影响，因此使用真实 LLM 时不承诺同种子完全重放；轨迹会记录模型、提供商、延迟和指令覆盖统计。
+
 ## 公开机型参数
 
 | 参数 | Matrice 350 RTK | Mavic 3E |
@@ -102,6 +130,7 @@ docker exec aeris-sitl bash -lc \
 ## 主要文件
 
 - `src/aeris_swarm/allocation.py`：分布式拍卖和赢家一致性。
+- `src/aeris_swarm/llm.py`：团队、编队和单机 LLM 调用、结构化校验、异步调度与回退指标。
 - `src/aeris_swarm/autonomy.py`：单机状态机、预测避障和安全约束。
 - `src/aeris_swarm/communications.py`：时延、丢包和无线距离模型。
 - `src/aeris_swarm/tracking.py`：恒速卡尔曼目标跟踪。

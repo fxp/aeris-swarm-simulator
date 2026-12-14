@@ -288,6 +288,7 @@ export default function App() {
             <div><span><i className="health-ok" />正式核心轨迹</span><strong>{simulation.ready ? '已载入' : '载入中'}</strong></div>
             <div><span>消息投递 / 发送</span><strong>{deliveryRate}%</strong></div>
             <div><span>渲染实例</span><strong>{redCount + blueCount}</strong></div>
+            {displayStats.llm && <div><span>LLM 指令覆盖 / 回退</span><strong>{displayStats.llm.active_agents} / {displayStats.llm.fallback_agents}</strong></div>}
           </div>
         </aside>
       </main>
@@ -306,6 +307,20 @@ export default function App() {
               <div><Shield size={18} /><h3>任务判定与机型边界</h3><p>红方统计区域任务完成架次，蓝方统计持续非动能标记。高保真机体使用官方 Iris 代理，DJI 精确惯量、电机与电池曲线尚未标定。</p></div>
             </div>
             <div className="model-formula provenance-line"><span>运行环境</span><code>{metadata?.runtime ?? '正在读取轨迹元数据'}</code></div>
+            {displayStats.llm && (
+              <div className="physics-validation llm-validation">
+                <h3>LLM 分层控制</h3>
+                <div className="physics-validation-grid">
+                  <div><span>模型</span><strong>{displayStats.llm.model}</strong></div>
+                  <div><span>来源</span><strong>{displayStats.llm.provider === 'offline-contract' ? '合约替身' : '实际模型调用'}</strong></div>
+                  <div><span>有效单机指令</span><strong>{displayStats.llm.valid_commands}</strong></div>
+                  <div><span>当前覆盖 / 回退</span><strong>{displayStats.llm.active_agents} / {displayStats.llm.fallback_agents}</strong></div>
+                  <div><span>团队指令 / 总调用</span><strong>{displayStats.llm.team_directives} / {displayStats.llm.calls}</strong></div>
+                  <div><span>最近调用延迟</span><strong>{displayStats.llm.last_call_latency_s.toFixed(2)} s</strong></div>
+                </div>
+                {displayStats.llm.last_error && <p className="llm-error">{displayStats.llm.last_error}</p>}
+              </div>
+            )}
             {displayStats.physics && (
               <div className="physics-validation">
                 <h3>本次记录累计物理验收</h3>

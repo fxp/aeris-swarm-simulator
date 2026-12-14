@@ -98,6 +98,7 @@ class OnboardAutonomy:
         home: npt.NDArray[np.float64],
         wind_mps: npt.NDArray[np.float64],
         avoidance: Optional[npt.NDArray[np.float64]] = None,
+        llm_command: Optional[AgentCommand] = None,
     ) -> AgentCommand:
         agent_id = self.agent_id
         mode = FlightMode(state.modes[agent_id])
@@ -112,6 +113,17 @@ class OnboardAutonomy:
             mode = FlightMode.RETURN
             target = home
             task_id = None
+            offset = target - position
+            distance = float(np.linalg.norm(offset))
+            if distance > 1e-6:
+                arrival_speed = np.sqrt(2.0 * self.spec.operational_deceleration_mps2 * distance) * 0.7
+                desired_velocity = offset / distance * arrival_speed
+            else:
+                desired_velocity = np.zeros(3)
+        elif llm_command is not None:
+            mode = llm_command.mode
+            task_id = llm_command.task_id
+            desired_velocity = llm_command.velocity_mps.copy()
         elif task is None:
             mode = FlightMode.HOLD
             target = position.copy()
@@ -130,13 +142,14 @@ class OnboardAutonomy:
             else:
                 mode = FlightMode.TRANSIT
 
-        offset = target - position
-        distance = float(np.linalg.norm(offset))
-        if distance > 1e-6:
-            arrival_speed = np.sqrt(2.0 * self.spec.operational_deceleration_mps2 * distance) * 0.7
-            desired_velocity = offset / distance * arrival_speed
-        else:
-            desired_velocity = np.zeros(3)
+        if llm_command is None or return_required:
+            offset = target - position
+            distance = float(np.linalg.norm(offset))
+            if distance > 1e-6:
+                arrival_speed = np.sqrt(2.0 * self.spec.operational_deceleration_mps2 * distance) * 0.7
+                desired_velocity = offset / distance * arrival_speed
+            else:
+                desired_velocity = np.zeros(3)
         if mode in (FlightMode.COMPLETE, FlightMode.HOLD):
             desired_velocity *= 0.15
         desired_velocity += self._avoidance(state, neighbor_ids) if avoidance is None else avoidance

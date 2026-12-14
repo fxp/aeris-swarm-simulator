@@ -824,6 +824,9 @@
 .physics-validation-grid span { color: var(--text-muted); }
 .physics-validation-grid strong { color: var(--text-body); font-family: "SFMono-Regular", monospace; font-size: 9px; font-weight: 500; }
 
+.llm-validation strong { overflow-wrap: anywhere; text-align: right; }
+.llm-error { margin: 10px 0 0; color: var(--red); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+
 @media (min-width: 1500px) {
   .command-grid { grid-template-columns: 280px minmax(600px, 1fr) 310px; }
   .force-section, .environment-section, .score-section, .trend-section, .events-section { padding-left: 20px; padding-right: 20px; }

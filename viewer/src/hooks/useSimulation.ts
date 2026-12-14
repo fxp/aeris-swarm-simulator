@@ -52,6 +52,7 @@ function mapStats(raw: RawFrame['stats'], frameCount: number): SimStats {
     messagesDelivered: raw.messages_delivered,
     messagesDropped: raw.messages_dropped,
     frameCount,
+    llm: raw.llm as SimStats['llm'],
     physics: raw.physics as SimStats['physics'],
   }
 }
@@ -76,6 +77,12 @@ function mapEvents(records: Record<string, unknown>[], metadata: ReplayMetadata)
         id: index + 1, time: Number(record.time_s), team: 'blue', kind: 'intercept',
         title: '蓝方完成非动能标记',
         detail: `B-${String(blueId - metadata.red_count + 1).padStart(3, '0')} 对 ${code} 持续满足标记条件`,
+      }
+    }
+    if (kind === 'llm_decision') {
+      return {
+        id: index + 1, time: Number(record.time_s), team: 'system', kind: 'info', title: 'LLM 团队与编队协同决策',
+        detail: `${record.scope} · ${record.model} · ${record.latency_s}s · 当前覆盖 ${record.active_agents} 架`,
       }
     }
     if (kind === 'survey_complete') {
@@ -134,7 +141,8 @@ export function useSimulation() {
       framesRef.current = []
       liveFrameRef.current = null
       try {
-        const response = await fetch(`${import.meta.env.BASE_URL}replay/aeris-a07.replay`, { signal: controller.signal })
+        const traceName = new URLSearchParams(window.location.search).get('trace') === 'llm' ? 'aeris-llm' : 'aeris-a07'
+        const response = await fetch(`${import.meta.env.BASE_URL}replay/${traceName}.replay`, { signal: controller.signal })
         if (!response.ok) throw new Error(`轨迹读取失败：HTTP ${response.status}`)
         const compressed = await response.arrayBuffer()
         if (disposed) return
